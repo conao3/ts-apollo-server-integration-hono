@@ -14,7 +14,7 @@
     "hono"
   ],
   "type": "module",
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=20"
   },
@@ -42,10 +42,10 @@
     "@jest/globals": "^30.5.2",
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "graphql": "^16.15.0",
-    "hono": "^4.13.20",
+    "hono": "^4.13.23",
     "jest": "^30.5.2",
-    "vite-plus": "1.7.0"
+    "vite-plus": "1.8.0"
   }
 }
