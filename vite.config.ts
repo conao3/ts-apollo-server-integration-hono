@@ -1,6 +1,6 @@
-import { defineConfig, type ViteUserConfig } from "vite-plus"
+import { defineConfig, type ViteUserConfigExport } from "vite-plus"
 
-export default defineConfig({
+const config: ViteUserConfigExport = defineConfig({
   fmt: {
     semi: false,
     singleQuote: false,
@@ -39,4 +39,6 @@ export default defineConfig({
       check: { command: "vp check && vp test && jest", cache: { untrackedEnv: ["TSRS_BINARY"] } },
     },
   },
-} satisfies ViteUserConfig)
+})
+
+export default config
