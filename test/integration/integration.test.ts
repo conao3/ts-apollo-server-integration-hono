@@ -2,12 +2,14 @@ import { createServer } from "node:http"
 import { ApolloServer } from "@apollo/server"
 import type { ApolloServerOptions, BaseContext } from "@apollo/server"
 import { defineIntegrationTestSuite } from "@apollo/server-integration-testsuite"
+import * as jestGlobals from "@jest/globals"
 import type { CreateServerForIntegrationTestsOptions } from "@apollo/server-integration-testsuite"
 import { getRequestListener } from "@hono/node-server"
 import { Hono } from "hono"
 import { startServerAndCreateHonoHandler } from "../../src/index.ts"
 
 defineIntegrationTestSuite(
+  jestGlobals,
   async (
     serverOptions: ApolloServerOptions<BaseContext>,
     testOptions?: CreateServerForIntegrationTestsOptions,

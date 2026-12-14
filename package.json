@@ -32,20 +32,20 @@
     "prepare": "node scripts/install-hooks.mjs && vp config --no-agent"
   },
   "peerDependencies": {
-    "@apollo/server": "^5.0.0",
-    "hono": "^4.0.0"
+    "@apollo/server": "^5.0.0 || ^6.0.0",
+    "hono": "^4.0.0 || ^5.0.0"
   },
   "devDependencies": {
-    "@apollo/server": "^5.5.4",
-    "@apollo/server-integration-testsuite": "^5.5.4",
+    "@apollo/server": "^6.0.0",
+    "@apollo/server-integration-testsuite": "^6.0.0",
     "@hono/node-server": "^2.1.11",
     "@jest/globals": "^30.5.2",
     "@swc/core": "^1.16.30",
     "@swc/jest": "^0.2.39",
-    "@types/node": "^26.6.11",
-    "graphql": "^16.15.0",
-    "hono": "^4.13.23",
+    "@types/node": "^26.6.12",
+    "graphql": "^17.1.0",
+    "hono": "^5.0.2",
     "jest": "^30.5.2",
-    "vite-plus": "1.9.0"
+    "vite-plus": "1.10.0"
   }
 }

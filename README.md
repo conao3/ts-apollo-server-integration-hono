@@ -2,7 +2,7 @@
   <img src="https://raw.githubusercontent.com/conao3/ts-apollo-server-integration-hono/master/docs/assets/banner.png" alt="apollo-server-integration-hono: Apollo Server integration for Hono" width="880">
 </p>
 
-<p align="center"><strong>Serve Apollo Server 5 from a Hono app, with streamed incremental delivery</strong></p>
+<p align="center"><strong>Serve Apollo Server 5 and 6 from a Hono app, with streamed incremental delivery</strong></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@conao3/apollo-server-integration-hono"><img src="https://img.shields.io/npm/v/@conao3/apollo-server-integration-hono" alt="npm version"></a>
@@ -35,10 +35,10 @@ It passes the whole `@apollo/server-integration-testsuite`, including incrementa
 ## Install
 
 ```sh
-pnpm add @conao3/apollo-server-integration-hono @apollo/server graphql@16 hono
+pnpm add @conao3/apollo-server-integration-hono @apollo/server graphql hono
 ```
 
-The package needs `@apollo/server` 5, `hono` 4 and Node.js 20 or later. Apollo Server 5 needs graphql 16, so install `graphql@16`. `pnpm add graphql` without a version installs graphql 17. On Node.js, also install `@hono/node-server` to run the example below.
+The package needs `@apollo/server` 5 or 6, `hono` 4 or 5 and Node.js 20 or later. Apollo Server 6 needs graphql 17 and Node.js 22.18 or later. Apollo Server 5 needs graphql 16, so install `graphql@16` with it. On Node.js, also install `@hono/node-server` to run the example below.
 
 pnpm 12 ends `pnpm add` with an error until you decide which dependencies may run build scripts. Apollo Server works without the build script of `@apollo/protobufjs`, so turn it off in `pnpm-workspace.yaml`:
 
@@ -101,11 +101,7 @@ Headers that middleware sets on the Hono context (for example `hono/cors`) stay 
 
 ### Incremental delivery
 
-Apollo Server 5.1 and later send `@defer` and `@stream` results in parts only with graphql `17.0.0-alpha.9`, as the [Apollo Server docs](https://www.apollographql.com/docs/apollo-server/workflow/requests#incremental-delivery-experimental) say. Install that version and declare the directive in your schema:
-
-```sh
-pnpm add graphql@17.0.0-alpha.9
-```
+Apollo Server 6 sends `@defer` and `@stream` results in parts with graphql 17. Apollo Server 5.1 and later do so only with graphql `17.0.0-alpha.9`, as the [Apollo Server docs](https://www.apollographql.com/docs/apollo-server/workflow/requests#incremental-delivery-experimental) say. Declare the directive in your schema:
 
 ```graphql
 directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
@@ -124,14 +120,7 @@ nix build .#build    # builds the package with Nix
 nix run              # starts the example server at http://localhost:4000/api/graphql (PORT overrides the port)
 ```
 
-Unit tests in `test/unit/` run on Vitest. The Apollo Server integration test suite in `test/integration/` runs on Jest, which the suite requires.
-
-The suite skips its 24 incremental delivery tests unless you set `INCREMENTAL_DELIVERY_TESTS_ENABLED`, and those tests need graphql 17. To run all 270 tests, set `graphql: 17.0.0-alpha.9` in `overrides` of `pnpm-workspace.yaml`, install `@yaacovcr/transform`, which the tests of the legacy `@defer` format load, and run jest with the variable:
-
-```sh
-pnpm add -D @yaacovcr/transform
-INCREMENTAL_DELIVERY_TESTS_ENABLED=1 jest
-```
+Unit tests in `test/unit/` run on Vitest. The Apollo Server integration test suite in `test/integration/` runs on Jest with all 271 tests, including incremental delivery. Apollo Server 6 is ESM only, so run Jest with `NODE_OPTIONS=--experimental-vm-modules`, as `vp run check` does.
 
 When `pnpm-lock.yaml` changes, update `hash` in `flake.nix` (set it to `pkgs.lib.fakeHash`, run `nix build .#build`, and use the `got:` value).
 

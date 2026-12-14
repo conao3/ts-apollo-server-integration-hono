@@ -36,7 +36,10 @@ const config: ViteUserConfigExport = defineConfig({
   ],
   run: {
     tasks: {
-      check: { command: "vp check && vp test && jest", cache: { untrackedEnv: ["TSRS_BINARY"] } },
+      check: {
+        command: "vp check && vp test && NODE_OPTIONS=--experimental-vm-modules jest",
+        cache: { untrackedEnv: ["TSRS_BINARY"] },
+      },
     },
   },
 })
