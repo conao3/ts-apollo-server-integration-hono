@@ -27,7 +27,7 @@
 
 It passes the whole `@apollo/server-integration-testsuite`, including incremental delivery (`@defer` / `@stream`), and streams `multipart/mixed` responses as Apollo Server produces them.
 
-- One function, `startServerAndCreateHonoHandler`, turns an `ApolloServer` into a Hono handler.
+- `startServerAndCreateHonoHandler` starts Apollo Server in the background; `createHonoHandler` mounts a server you have already started.
 - Your `context` function receives the Hono context `c`, typed with the `Env` of your app.
 - Headers from Hono middleware, such as `hono/cors`, stay on the GraphQL response.
 - The package uses Web standard APIs and depends on `@apollo/server` and `hono` alone.
@@ -72,7 +72,18 @@ serve({ fetch: app.fetch, port: 4000 })
 
 `startServerAndCreateHonoHandler` starts the server in the background, so call it once at startup and do not call `server.start()` yourself. It returns a Hono handler, which works on every runtime Hono supports.
 
-A request with a JSON content type and a malformed body gets a `400` response.
+If you want startup to fail before the HTTP server starts listening, start Apollo explicitly and use `createHonoHandler` instead:
+
+```ts
+import { createHonoHandler } from "@conao3/apollo-server-integration-hono"
+
+await server.start()
+app.on(["GET", "POST"], "/api/graphql", createHonoHandler(server))
+```
+
+Use this **instead of** the background startup example above. You can mount more than one handler for the same started server. Your application still owns shutdown and can call `await server.stop()`.
+
+On POST, the handler parses `application/json` and media types ending in `+json`, including those with parameters such as `charset=utf-8`. Malformed JSON gets a plain-text `400`; empty bodies and unsupported media types go to Apollo for validation. Hono middleware can share the body with the handler by reading it through `c.req.json()` or `c.req.text()` rather than through `c.req.raw`. Apollo parses GET query parameters, including automatic persisted-query extensions.
 
 ### Context
 
@@ -97,7 +108,7 @@ app.post(
 )
 ```
 
-Headers that middleware sets on the Hono context (for example `hono/cors`) stay on the GraphQL response.
+Headers set by Hono middleware are kept alongside Apollo's response headers. A `Set-Cookie` from Apollo is appended to any cookies already set by Hono middleware. Errors raised while creating context are handled by Apollo.
 
 ### Incremental delivery
 
@@ -107,7 +118,7 @@ Apollo Server 6 sends `@defer` and `@stream` results in parts with graphql 17. A
 directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
 ```
 
-A client that sends `accept: multipart/mixed; incrementalSpec=v0.2, application/json` then gets a `multipart/mixed` response, and the handler streams each part as soon as Apollo Server produces it.
+A client that sends `accept: multipart/mixed; incrementalSpec=v0.2, application/json` then gets a `multipart/mixed` response, and the handler streams each part as the response body is read. Canceling the body closes Apollo's iterator.
 
 ## Development
 

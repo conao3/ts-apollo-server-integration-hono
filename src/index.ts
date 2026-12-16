@@ -7,6 +7,7 @@ import type {
   HTTPGraphQLResponse,
 } from "@apollo/server"
 import type { Context, Env, Handler } from "hono"
+import type { StatusCode } from "hono/utils/http-status"
 
 export type HonoContextFunctionArgument<E extends Env = Env> = {
   c: Context<E>
@@ -15,8 +16,6 @@ export type HonoContextFunctionArgument<E extends Env = Env> = {
 export type HonoHandlerOptions<TContext extends BaseContext, E extends Env = Env> = {
   context?: ContextFunction<[HonoContextFunctionArgument<E>], TContext>
 }
-
-const defaultContext: ContextFunction<[HonoContextFunctionArgument<any>], any> = async () => ({})
 
 export function startServerAndCreateHonoHandler<E extends Env = Env>(
   server: ApolloServer,
@@ -31,62 +30,100 @@ export function startServerAndCreateHonoHandler<TContext extends BaseContext, E 
   options?: HonoHandlerOptions<TContext, E>,
 ): Handler<E> {
   server.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests()
+  return makeHonoHandler(server, options)
+}
 
-  const contextFunction: ContextFunction<[HonoContextFunctionArgument<E>], TContext> =
-    options?.context ?? defaultContext
+export function createHonoHandler<E extends Env = Env>(
+  server: ApolloServer,
+  options?: HonoHandlerOptions<BaseContext, E>,
+): Handler<E>
+export function createHonoHandler<TContext extends BaseContext, E extends Env = Env>(
+  server: ApolloServer<TContext>,
+  options: Required<HonoHandlerOptions<TContext, E>>,
+): Handler<E>
+export function createHonoHandler<TContext extends BaseContext, E extends Env = Env>(
+  server: ApolloServer<TContext>,
+  options?: HonoHandlerOptions<TContext, E>,
+): Handler<E> {
+  server.assertStarted("createHonoHandler()")
+  return makeHonoHandler(server, options)
+}
 
+function makeHonoHandler<TContext extends BaseContext, E extends Env>(
+  server: ApolloServer<TContext>,
+  options: HonoHandlerOptions<TContext, E> | undefined,
+): Handler<E> {
+  const contextFunction = options?.context
   return async (c) => {
-    let httpGraphQLRequest: HTTPGraphQLRequest
-    try {
-      httpGraphQLRequest = await toHTTPGraphQLRequest(c.req.raw)
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        return new Response(error.message, { status: 400 })
+    const { raw } = c.req
+    const method = raw.method.toUpperCase()
+    const headers = new HeaderMap(raw.headers)
+    let body: unknown
+
+    if (method === "POST" && isJSONMediaType(headers.get("content-type"))) {
+      // Read through Hono so middleware can use the same cached request body.
+      const text = await c.req.text()
+      try {
+        body = text === "" ? {} : JSON.parse(text)
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) {
+          throw error
+        }
+        return c.text("Invalid JSON request body", 400)
       }
-      throw error
     }
 
-    const httpGraphQLResponse = await server.executeHTTPGraphQLRequest({
+    const httpGraphQLRequest: HTTPGraphQLRequest = {
+      method,
+      headers,
+      search: new URL(raw.url).search.slice(1),
+      body,
+    }
+
+    const response = await server.executeHTTPGraphQLRequest({
       httpGraphQLRequest,
-      context: () => contextFunction({ c }),
+      context: async () => {
+        if (contextFunction) {
+          return contextFunction({ c })
+        }
+        // The overload accepting no callback is for BaseContext only.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        return {} as TContext
+      },
     })
 
-    return new Response(toBody(httpGraphQLResponse.body), {
-      status: httpGraphQLResponse.status ?? 200,
-      headers: [...httpGraphQLResponse.headers],
-    })
+    return toResponse(c, response)
   }
 }
 
-async function toHTTPGraphQLRequest(request: Request): Promise<HTTPGraphQLRequest> {
-  const headers = new HeaderMap()
-  for (const [key, value] of request.headers) {
-    headers.set(key, value)
-  }
-
-  return {
-    method: request.method.toUpperCase(),
-    headers,
-    search: new URL(request.url).search.slice(1),
-    body: await readBody(request, headers.get("content-type")),
-  }
+function isJSONMediaType(contentType: string | undefined): boolean {
+  const mediaType = contentType?.split(";")[0]?.trim().toLowerCase() ?? ""
+  return mediaType === "application/json" || /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+\+json$/.test(mediaType)
 }
 
-async function readBody(request: Request, contentType: string | undefined): Promise<unknown> {
-  if (request.method === "GET" || request.method === "HEAD") {
-    return undefined
+async function toResponse<E extends Env>(
+  c: Context<E>,
+  response: HTTPGraphQLResponse,
+): Promise<Response> {
+  const { status = 200, body } = response
+  const headers = new Headers([...response.headers])
+  const cookie = headers.get("set-cookie")
+  if (cookie !== null) {
+    // Let Hono merge its own cookies without replacing the cookie from Apollo.
+    c.header("set-cookie", cookie, { append: true })
+    headers.delete("set-cookie")
   }
-
-  const text = await request.text()
-  if (contentType !== undefined && isJSONMediaType(contentType)) {
-    return text === "" ? {} : JSON.parse(text)
+  // Apollo accepts numeric HTTP statuses; Fetch validates them at runtime.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const init = { status: status as StatusCode, headers }
+  // Fetch Response disallows even an empty string body for these statuses.
+  if (status === 204 || status === 205 || status === 304) {
+    if (body.kind === "chunked") {
+      await body.asyncIterator[Symbol.asyncIterator]().return?.()
+    }
+    return c.newResponse(null, init)
   }
-  return text
-}
-
-function isJSONMediaType(contentType: string): boolean {
-  const mediaType = contentType.split(";")[0]?.trim().toLowerCase() ?? ""
-  return mediaType === "application/json" || mediaType.endsWith("+json")
+  return c.newResponse(toBody(body), init)
 }
 
 function toBody(body: HTTPGraphQLResponse["body"]): string | ReadableStream<Uint8Array> {
@@ -96,17 +133,20 @@ function toBody(body: HTTPGraphQLResponse["body"]): string | ReadableStream<Uint
 
   const encoder = new TextEncoder()
   const iterator = body.asyncIterator[Symbol.asyncIterator]()
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { done, value } = await iterator.next()
-      if (done) {
-        controller.close()
-      } else {
-        controller.enqueue(encoder.encode(value))
-      }
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const { done, value } = await iterator.next()
+        if (done) {
+          controller.close()
+        } else {
+          controller.enqueue(encoder.encode(value))
+        }
+      },
+      async cancel() {
+        await iterator.return?.()
+      },
     },
-    async cancel() {
-      await iterator.return?.()
-    },
-  })
+    { highWaterMark: 0 },
+  )
 }
