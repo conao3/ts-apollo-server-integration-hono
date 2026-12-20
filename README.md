@@ -21,7 +21,7 @@
   <a href="https://www.npmjs.com/package/@conao3/apollo-server-integration-hono">npm</a>
 </p>
 
-# @conao3/apollo-server-integration-hono
+# apollo-server-integration-hono
 
 [Apollo Server](https://www.apollographql.com/docs/apollo-server) integration for [Hono](https://hono.dev).
 
