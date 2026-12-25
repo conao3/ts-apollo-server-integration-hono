@@ -313,6 +313,75 @@ describe("HTTP transport", () => {
     ])
   })
 
+  it.each([
+    { source: "a header set before the handler", useCors: false, expected: ["X-Tenant", "Accept"] },
+    { source: "hono/cors", useCors: true, expected: ["X-Tenant", "Accept", "Origin"] },
+  ])("merges Vary from Apollo with $source", async ({ useCors, expected }) => {
+    const server = new ApolloServer({
+      typeDefs,
+      resolvers,
+      plugins: [
+        {
+          async requestDidStart() {
+            return {
+              async willSendResponse({ response }) {
+                response.http.headers.set("vary", "Accept")
+              },
+            }
+          },
+        },
+      ],
+    })
+    const app = new Hono()
+    if (useCors) {
+      app.use(cors({ origin: ["https://example.test"] }))
+    }
+    app.use(async (c, next) => {
+      c.header("vary", "X-Tenant")
+      await next()
+    })
+    app.post("/api/graphql", startServerAndCreateHonoHandler(server))
+
+    const res = await app.request(
+      "/api/graphql",
+      post("{ hello }", { origin: "https://example.test" }),
+    )
+
+    expect(res.status).toBe(200)
+    expect(new Set(res.headers.get("vary")?.split(/,\s*/))).toEqual(new Set(expected))
+  })
+
+  it("errors the response body when Apollo's iterator fails", async () => {
+    const server = new ApolloServer({ typeDefs, resolvers })
+    vi.spyOn(server, "executeHTTPGraphQLRequest").mockResolvedValueOnce({
+      headers: new HeaderMap([["content-type", "multipart/mixed"]]),
+      body: {
+        kind: "chunked",
+        asyncIterator: (async function* () {
+          yield "first"
+          throw new Error("Stream failed")
+        })(),
+      },
+    })
+    const app = new Hono()
+    app.post("/api/graphql", startServerAndCreateHonoHandler(server))
+
+    const res = await app.request("/api/graphql", post("{ hello }"))
+
+    await expect(res.text()).rejects.toThrow("Stream failed")
+  })
+
+  it.each(["null", "1", '"text"', "[]"])("lets Apollo reject the JSON body %s", async (body) => {
+    const res = await makeApp().request("/api/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ errors: [{ extensions: { code: "BAD_REQUEST" } }] })
+  })
+
   it("preserves error status and headers from Apollo when context creation fails", async () => {
     const app = new Hono()
     app.use(async (c, next) => {

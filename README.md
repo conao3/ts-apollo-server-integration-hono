@@ -38,7 +38,7 @@ It passes the whole `@apollo/server-integration-testsuite`, including incrementa
 pnpm add @conao3/apollo-server-integration-hono @apollo/server graphql hono
 ```
 
-The package needs `@apollo/server` 5 or 6, `hono` 4 or 5 and Node.js 20 or later. Apollo Server 6 needs graphql 17 and Node.js 22.18 or later. Apollo Server 5 needs graphql 16, so install `graphql@16` with it. On Node.js, also install `@hono/node-server` to run the example below.
+The package needs `@apollo/server` 5 or 6, `hono` 4 or 5 and Node.js 20 or later. Apollo Server 6 needs graphql 17 and Node.js 22.18 or later. Apollo Server 5 needs graphql 16, so install `graphql@16` with it. With Hono 4, use 4.4 or later: older releases can drop cookies set by middleware. On Node.js, also install `@hono/node-server` to run the example below.
 
 pnpm 12 ends `pnpm add` with an error until you decide which dependencies may run build scripts. Apollo Server works without the build script of `@apollo/protobufjs`, so turn it off in `pnpm-workspace.yaml`:
 
@@ -108,7 +108,7 @@ app.post(
 )
 ```
 
-Headers set by Hono middleware are kept alongside Apollo's response headers. A `Set-Cookie` from Apollo is appended to any cookies already set by Hono middleware. Errors raised while creating context are handled by Apollo.
+Headers set by Hono middleware are kept alongside Apollo's response headers. `Set-Cookie` and `Vary` from Apollo are appended to the values already set by Hono middleware. Errors raised while creating context are handled by Apollo.
 
 ### Incremental delivery
 
@@ -128,10 +128,12 @@ vp install           # installs dependencies and the pre-commit hook
 vp run check         # format, lint, type check, unit tests and the Apollo Server integration test suite
 vp pack              # builds dist/ and the example bundle
 nix build .#build    # builds the package with Nix
+nix flake check      # checks the format of the Nix files
+nix fmt              # formats the Nix files
 nix run              # starts the example server at http://localhost:4000/api/graphql (PORT overrides the port)
 ```
 
-Unit tests in `test/unit/` run on Vitest. The Apollo Server integration test suite in `test/integration/` runs on Jest with all 271 tests, including incremental delivery. Apollo Server 6 is ESM only, so run Jest with `NODE_OPTIONS=--experimental-vm-modules`, as `vp run check` does.
+Unit tests in `test/unit/` run on Vitest. The Apollo Server integration test suite in `test/integration/` runs on Jest in full, including incremental delivery. Apollo Server 6 is ESM only, so run Jest with `NODE_OPTIONS=--experimental-vm-modules`, as `vp run check` does.
 
 When `pnpm-lock.yaml` changes, update `hash` in `flake.nix` (set it to `pkgs.lib.fakeHash`, run `nix build .#build`, and use the `got:` value).
 
@@ -143,7 +145,7 @@ A maintainer releases from `master` with one manual run of `release.yml`. Choose
 gh workflow run release.yml --ref master -f version_bump=patch
 ```
 
-The run bumps `version` in `package.json`, packs the package, pushes the version commit to `master` with the annotated tag `v<version>`, publishes the package to npm with provenance through npm trusted publishing, and creates the GitHub Release. If a job after the tag push fails, re-run the failed jobs of the same run. `version` in `package.json` on `master` stays at the latest version published to npm.
+The run bumps `version` in `package.json`, runs `vp run check`, packs the package, pushes the version commit to `master` with the annotated tag `v<version>`, publishes the package to npm with provenance through npm trusted publishing, and creates the GitHub Release. If a job after the tag push fails, re-run the failed jobs of the same run. `version` in `package.json` on `master` stays at the latest version published to npm.
 
 ## License
 

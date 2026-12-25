@@ -8,12 +8,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
       - run: nix develop --command vp install
       - run: nix develop --command vp run check
+      - run: nix develop --command vp pack
+      - name: Load the packed package from ESM and CommonJS
+        run: |
+          nix develop --command node --input-type=module -e 'import { createHonoHandler } from "@conao3/apollo-server-integration-hono"; if (typeof createHonoHandler !== "function") process.exit(1)'
+          nix develop --command node --input-type=commonjs -e 'if (typeof require("@conao3/apollo-server-integration-hono").createHonoHandler !== "function") process.exit(1)'
+      - run: nix flake check
       - run: nix build .#build

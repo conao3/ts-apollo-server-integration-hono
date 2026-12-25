@@ -107,11 +107,13 @@ async function toResponse<E extends Env>(
 ): Promise<Response> {
   const { status = 200, body } = response
   const headers = new Headers([...response.headers])
-  const cookie = headers.get("set-cookie")
-  if (cookie !== null) {
-    // Let Hono merge its own cookies without replacing the cookie from Apollo.
-    c.header("set-cookie", cookie, { append: true })
-    headers.delete("set-cookie")
+  // These headers accumulate, so append them to the values set by Hono middleware.
+  for (const name of ["set-cookie", "vary"]) {
+    const value = headers.get(name)
+    if (value !== null) {
+      c.header(name, value, { append: true })
+      headers.delete(name)
+    }
   }
   // Apollo accepts numeric HTTP statuses; Fetch validates them at runtime.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
