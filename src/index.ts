@@ -121,7 +121,8 @@ async function toResponse<E extends Env>(
   // Fetch Response disallows even an empty string body for these statuses.
   if (status === 204 || status === 205 || status === 304) {
     if (body.kind === "chunked") {
-      await body.asyncIterator[Symbol.asyncIterator]().return?.()
+      // Do not delay the empty response until Apollo's pending result settles.
+      closeChunks(body.asyncIterator[Symbol.asyncIterator](), 0).catch(() => {})
     }
     return c.newResponse(null, init)
   }
@@ -135,9 +136,11 @@ function toBody(body: HTTPGraphQLResponse["body"]): string | ReadableStream<Uint
 
   const encoder = new TextEncoder()
   const iterator = body.asyncIterator[Symbol.asyncIterator]()
+  let reads = 0
   return new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
+        reads += 1
         const { done, value } = await iterator.next()
         if (done) {
           controller.close()
@@ -146,9 +149,22 @@ function toBody(body: HTTPGraphQLResponse["body"]): string | ReadableStream<Uint
         }
       },
       async cancel() {
-        await iterator.return?.()
+        await closeChunks(iterator, reads)
       },
     },
     { highWaterMark: 0 },
   )
+}
+
+// Apollo's generator yields the initial result before it starts iterating over the subsequent
+// results, so return() closes their source only after next() has been called twice.
+async function closeChunks(iterator: AsyncIterator<string>, reads: number): Promise<void> {
+  for (let count = reads; count < 2; count += 1) {
+    // Each read must settle before the next one: the first may already end the iterator.
+    const { done } = await iterator.next()
+    if (done) {
+      return
+    }
+  }
+  await iterator.return?.()
 }

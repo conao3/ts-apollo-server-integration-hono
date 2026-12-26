@@ -449,9 +449,96 @@ describe("HTTP transport", () => {
     expect(new TextDecoder().decode(first.value)).toBe("héllo")
 
     await reader.cancel()
-    expect(next).toHaveBeenCalledTimes(1)
+    // Closing issues the second read that Apollo's generator needs before return().
+    expect(next).toHaveBeenCalledTimes(2)
     expect(close).toHaveBeenCalledOnce()
   })
+})
+
+function makeStreamApp(status?: number) {
+  const close = vi.fn()
+  let release!: () => void
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const server = new ApolloServer({
+    typeDefs: `#graphql
+      directive @stream(if: Boolean! = true, label: String, initialCount: Int! = 0) on FIELD
+      type Query {
+        items: [String]
+      }
+    `,
+    resolvers: {
+      Query: {
+        items: async function* () {
+          try {
+            yield "initial"
+            await released
+            while (true) {
+              yield "subsequent"
+              await new Promise((resolve) => setTimeout(resolve, 1))
+            }
+          } finally {
+            close()
+          }
+        },
+      },
+    },
+    plugins: [
+      {
+        async requestDidStart() {
+          return {
+            async willSendResponse({ response }) {
+              response.http.status = status
+            },
+          }
+        },
+      },
+    ],
+  })
+  const app = new Hono()
+  app.post("/api/graphql", startServerAndCreateHonoHandler(server))
+  const send = async () =>
+    app.request(
+      "/api/graphql",
+      post("{ items @stream(initialCount: 1) }", {
+        accept: "multipart/mixed; incrementalSpec=v0.2",
+      }),
+    )
+  return { close, release, send }
+}
+
+describe("incremental delivery", () => {
+  it.each([0, 1, 2, 3])("closes the resolver when canceled after %i reads", async (reads) => {
+    const { close, release, send } = makeStreamApp()
+    release()
+    const res = await send()
+    expect(res.headers.get("content-type")).toMatch(/^multipart\/mixed/)
+
+    const reader = res.body!.getReader()
+    for (let count = 0; count < reads; count += 1) {
+      expect((await reader.read()).done).toBe(false)
+    }
+    expect(close).not.toHaveBeenCalled()
+
+    await reader.cancel()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
+  })
+
+  it.each([204, 205, 304])(
+    "closes the resolver for status %i without delaying the response",
+    async (status) => {
+      const { close, release, send } = makeStreamApp(status)
+
+      const res = await send()
+      expect(res.status).toBe(status)
+      expect(res.body).toBeNull()
+      expect(close).not.toHaveBeenCalled()
+
+      release()
+      await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
+    },
+  )
 })
 
 describe("createHonoHandler", () => {
