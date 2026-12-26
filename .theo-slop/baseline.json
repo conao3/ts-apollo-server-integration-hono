@@ -1,0 +1,58 @@
+{
+  "base": "1b0c82a010dcbeb57013184ba983ba7a632150cc",
+  "environment": {
+    "kernel": "6.18.44-fc-v5705",
+    "cpus": 4,
+    "node": "v26.15.0 (Nix devShell)"
+  },
+  "method": "10 consecutive runs per suite; the two suites ran at the same time, unit pinned to CPUs 0-1 and integration to CPUs 2-3",
+  "unit": {
+    "command": "vp test --coverage.enabled=false",
+    "tests": 30,
+    "runs": 10,
+    "failures": 0,
+    "wallMs": [
+      957,
+      1153,
+      958,
+      1063,
+      1086,
+      1110,
+      1262,
+      1079,
+      1294,
+      1157
+    ],
+    "medianMs": 1098.0,
+    "minMs": 957,
+    "maxMs": 1294
+  },
+  "integration": {
+    "command": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "tests": 273,
+    "runs": 10,
+    "failures": 0,
+    "wallMs": [
+      4006,
+      4396,
+      4303,
+      4092,
+      4107,
+      3865,
+      4223,
+      3947,
+      3977,
+      4182
+    ],
+    "medianMs": 4099.5,
+    "minMs": 3865,
+    "maxMs": 4396
+  },
+  "flakes": 0,
+  "vpCheck": {
+    "runs": 1,
+    "exitCode": 0,
+    "wallMs": 610,
+    "note": "ran alongside the first run of both suites"
+  }
+}

@@ -1,0 +1,16 @@
+# Public API surface at 1b0c82a010dcbeb57013184ba983ba7a632150cc
+# Package export "." -> dist/index.js, dist/index.d.ts (ESM). No bin, no other subpaths.
+# Declarations below are the output of `vp pack` for src/index.ts.
+
+import { ApolloServer, BaseContext, ContextFunction } from "@apollo/server";
+import { Context, Env, Handler } from "hono";
+export type HonoContextFunctionArgument<E extends Env = Env> = {
+  c: Context<E>;
+};
+export type HonoHandlerOptions<TContext extends BaseContext, E extends Env = Env> = {
+  context?: ContextFunction<[HonoContextFunctionArgument<E>], TContext>;
+};
+export declare function startServerAndCreateHonoHandler<E extends Env = Env>(server: ApolloServer, options?: HonoHandlerOptions<BaseContext, E>): Handler<E>;
+export declare function startServerAndCreateHonoHandler<TContext extends BaseContext, E extends Env = Env>(server: ApolloServer<TContext>, options: Required<HonoHandlerOptions<TContext, E>>): Handler<E>;
+export declare function createHonoHandler<E extends Env = Env>(server: ApolloServer, options?: HonoHandlerOptions<BaseContext, E>): Handler<E>;
+export declare function createHonoHandler<TContext extends BaseContext, E extends Env = Env>(server: ApolloServer<TContext>, options: Required<HonoHandlerOptions<TContext, E>>): Handler<E>;
