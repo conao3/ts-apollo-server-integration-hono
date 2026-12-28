@@ -17,19 +17,19 @@ npm install @conao3/apollo-server-integration-hono @apollo/server hono
 Mount Apollo Server on a Hono route:
 
 ```ts
-import { ApolloServer } from "@apollo/server";
-import { Hono } from "hono";
-import { startServerAndCreateHonoHandler } from "@conao3/apollo-server-integration-hono";
+import { ApolloServer } from "@apollo/server"
+import { Hono } from "hono"
+import { startServerAndCreateHonoHandler } from "@conao3/apollo-server-integration-hono"
 
 const server = new ApolloServer({
   typeDefs: `type Query { hello: String! }`,
   resolvers: { Query: { hello: () => "world" } },
-});
+})
 
-const app = new Hono();
-app.all("/graphql", startServerAndCreateHonoHandler(server));
+const app = new Hono()
+app.all("/graphql", startServerAndCreateHonoHandler(server))
 
-export default app;
+export default app
 ```
 
 Send a GraphQL request:
@@ -43,16 +43,16 @@ curl -s http://localhost:3000/graphql \
 Response:
 
 ```json
-{"data":{"hello":"world"}}
+{ "data": { "hello": "world" } }
 ```
 
 ## API
 
-| Export | Description |
-| :--- | :--- |
+| Export                                              | Description                                                                                  |
+| :-------------------------------------------------- | :------------------------------------------------------------------------------------------- |
 | `startServerAndCreateHonoHandler(server, options?)` | Starts Apollo Server automatically and returns a Hono handler (do not call `server.start()`) |
-| `createHonoHandler(server, options?)` | Mounts an already-started Apollo Server so your application controls startup and shutdown |
-| `HonoContextFunctionArgument` | TypeScript type for the argument passed to the `context` option |
+| `createHonoHandler(server, options?)`               | Mounts an already-started Apollo Server so your application controls startup and shutdown    |
+| `HonoContextFunctionArgument`                       | TypeScript type for the argument passed to the `context` option                              |
 
 Use `createHonoHandler` when you manage `server.start()` and graceful shutdown yourself:
 
@@ -60,9 +60,9 @@ Use `createHonoHandler` when you manage `server.start()` and graceful shutdown y
 import {
   createHonoHandler,
   type HonoContextFunctionArgument,
-} from "@conao3/apollo-server-integration-hono";
+} from "@conao3/apollo-server-integration-hono"
 
-await server.start();
+await server.start()
 
 app.all(
   "/graphql",
@@ -71,7 +71,7 @@ app.all(
       auth: c.req.header("authorization") ?? null,
     }),
   }),
-);
+)
 ```
 
 ## Behavior
